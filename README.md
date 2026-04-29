@@ -1,100 +1,139 @@
-# PawPal+ (Module 2 Project)
+# PawPal+ with AI Wellness Analysis
 
-You are building **PawPal+**, a Streamlit app that helps a pet owner plan care tasks for their pet.
+## Original Project (Module 2): PawPal+
 
-## Features
+My original project was `PawPal+`, a Streamlit app for managing pet care tasks. Its main goal was to help pet owners stay organized by creating pets, adding tasks (feeding, walking, medication, vet visits), and generating daily schedules. It also supported task filtering, time-based sorting, conflict detection, and recurring tasks so owners could keep routines consistent.
 
-- **Owner & pets** — Store an `Owner` and multiple `Pet` records with basic profile fields; data persists in **`st.session_state`** while the app runs.
-- **Tasks** — Add tasks with type, due **date/time**, priority, optional **recurrence** (one-time, daily, weekly), and duration noted in the description.
-- **Sorting by time** — `Scheduler.sort_by_time()` returns tasks ordered by `due_at`; the UI shows a **“Sorted by time only”** tab for today.
-- **Filtering** — Pending tasks are listed using `filter_by_status(TaskStatus.PENDING)`.
-- **Priority-aware daily schedule** — `get_today_schedule()` / `get_tasks_for_date()` order tasks by time, then higher priority first.
-- **Conflict warnings** — `detect_time_conflicts()` flags multiple tasks on the **same calendar minute**; the UI surfaces this with **error + expandable details** and a short tip (exact-minute check, not duration overlap).
-- **Recurring tasks** — Completing a task via `scheduler.complete_task()` spawns the **next occurrence** when `recurrence_days` is 1 (daily) or 7 (weekly).
-- **CLI demo** — `python main.py` exercises sorting, filtering, conflicts, and recurrence without the browser.
-- **Tests** — `python -m pytest` covers core scheduler behavior (see **Testing PawPal+** below).
+## Title and Summary
 
-## Scenario
+This upgraded version adds an AI-style wellness analysis layer on top of the original scheduler. The system retrieves task history and generates a wellness report with mood score, health score, routine consistency, confidence score, alerts, and recommendations. This matters because it turns a simple to-do planner into a tool that can highlight early signs of care inconsistency and suggest next actions.
 
-A busy pet owner needs help staying consistent with pet care. They want an assistant that can:
+## Architecture Overview
 
-- Track pet care tasks (walks, feeding, meds, enrichment, grooming, etc.)
-- Consider constraints (time available, priority, owner preferences)
-- Produce a daily plan and explain why it chose that plan
+The architecture has four layers:
 
-Your job is to design the system first (UML), then implement the logic in Python, then connect it to the Streamlit UI.
+- **Data layer**: `Owner`, `Pet`, and `Task` classes store and manage records.
+- **Logic layer**: `Scheduler` handles sorting, filtering, conflict checks, and recurrence.
+- **AI/RAG layer**: `RAGPetWellnessSystem` retrieves task signals, computes metrics, evaluates wellness, and produces recommendations.
+- **UI layer**: `app.py` (Streamlit) connects user input to scheduling and wellness outputs.
 
-## What you will build
+The UML diagram shows these components and how the RAG layer uses existing scheduler/task data without replacing the original logic.
 
-Your final app should:
+## System Architecture Diagram
 
-- Let a user enter basic owner + pet info
-- Let a user add/edit tasks (duration + priority at minimum)
-- Generate a daily schedule/plan based on constraints and priorities
-- Display the plan clearly (and ideally explain the reasoning)
-- Include tests for the most important scheduling behaviors
+![PawPal+ System Architecture](assets/system-architecture.png)
 
+The diagram shows the end-to-end flow: Streamlit UI interacts with the scheduler and RAG wellness system, both use pet/task data, and the final wellness report is generated from the retrieval, metrics, and evaluation stages.
 
-## Getting started
+## Setup Instructions
 
-### Setup
+1. Clone the repo and enter the project folder.
+2. Create a virtual environment:
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+```
+
+3. Activate it:
+
+```bash
+# Windows
+.venv\Scripts\activate
+
+# macOS/Linux
+source .venv/bin/activate
+```
+
+4. Install dependencies:
+
+```bash
 pip install -r requirements.txt
 ```
 
-### Run the app
+5. Run the app:
 
 ```bash
 streamlit run app.py
 ```
 
-### Suggested workflow
-
-1. Read the scenario carefully and identify requirements and edge cases.
-2. Draft a UML diagram (draft).
-3. Convert UML into Python class stubs (no logic yet).
-4. Implement scheduling logic in small increments.
-5. Add tests to verify key behaviors.
-6. Connect your logic to the Streamlit UI in `app.py`.
-7. Refine UML so it matches what you actually built.
-## Smarter scheduling
-
-The logic layer (`pawpal_system.py`) includes a **`Scheduler`** that can:
-
-- **`sort_by_time()`** — order tasks by `due_at` (datetime sort, not string times).
-- **`filter_by_status()`** / **`filter_by_pet_name()`** — narrow tasks by completion state or pet name substring.
-- **Recurring tasks** — `recurrence_days` uses `timedelta`; when you complete a task via **`Scheduler.complete_task()`**, a **next pending** instance is added for daily (`1`) or weekly (`7`) style cadences.
-- **`detect_time_conflicts()`** — returns **warning strings** (never raises) if multiple tasks land on the **same day and minute**; the Streamlit app shows these when you click **Generate schedule**.
-
-Try the CLI demo: `python main.py` (tasks added out of order, then sorted/filtered, conflicts printed, daily completion demo).
-
-## Testing PawPal+
-
-Run the automated suite from the project root:
+6. Run tests:
 
 ```bash
-python -m pytest
+python -m pytest tests/
 ```
 
-The tests in `tests/test_pawpal.py` cover:
+7. Run confidence-scoring tests only:
 
-- **Task / Pet basics** — `mark_complete`, adding a task increases count.
-- **Sorting** — `Scheduler.sort_by_time()` returns tasks in chronological order by `due_at`.
-- **Filtering** — by completion status and by pet name substring.
-- **Conflict detection** — duplicate same-minute slots produce warning strings; nearby minutes do not.
-- **Recurrence** — completing a **daily** (`recurrence_days=1`) task creates a **next-day** pending follow-up; non-recurring tasks do not spawn copies.
-- **Edge cases** — owner with a pet but **no tasks** yields empty sorts/filters/conflicts; `get_tasks_for_date` only includes the requested calendar day.
+```bash
+python -m pytest tests/test_rag_system.py -k confidence
+```
 
-**Confidence:** ★★★★☆ (4/5) — Core flows and the main scheduler edge cases above are covered; the suite does not yet model overlapping task **durations** or full UI/session-state integration tests.
+## Sample Interactions
 
-## Demo
+### Example 1
+**Input:** Dog with consistent walking, feeding, and medication completion for the last 2 weeks.  
+**AI Output (abridged):**
 
-Replace the image path with your own screenshot after you capture the Streamlit UI (e.g. export from your course assets folder).
+```
+Mood: Happy (78/100)
+Health: Good (82/100)
+Routine Consistency: 85%
+Confidence: 87/100
+Recommendation: Add more enrichment/playtime sessions.
+```
 
-<a href="/course_images/ai110/pawpal_app.png" target="_blank"><img src="/course_images/ai110/pawpal_app.png" title="PawPal App" width="" alt="PawPal App" class="center-block" /></a>
+### Example 2
+**Input:** Senior cat with missed medication tasks and no recent enrichment tasks.  
+**AI Output (abridged):**
 
-Local preview: open `uml_final.png` or add a screenshot named `pawpal_app.png` next to this README and change the `src` to a relative path if needed.
+```
+Mood: Content (65/100)
+Health: Concerning (45/100)
+Routine Consistency: 60%
+Confidence: 62/100
+Alerts: Medication compliance is low.
+Recommendation: Set medication reminders and add short daily play sessions.
+```
 
+### Example 3
+**Input:** Pet with only 2 old tasks in history and mixed completion.  
+**AI Output (abridged):**
+
+```
+Mood: Anxious (41/100)
+Health: Fair (52/100)
+Routine Consistency: 35%
+Confidence: 28/100
+Recommendation: Add more recent care data before relying on analysis.
+```
+
+## Design Decisions
+I kept the scheduler and RAG analysis separate, so the original Module 2 features still work if wellness analysis changes.
+Confidence scoring is numeric (0-100) and based on interpretable factors (`data_volume`, `data_recency`, `data_completeness`, `data_consistency`, `critical_care_coverage`) so users can understand why confidence is high or low.
+
+I used deterministic Python logic instead of external APIs.  
+**Trade-off:** less advanced than an LLM-based system, but easier to test, offline-friendly, and predictable.
+
+I made behavior configurable through `BehaviorConfig` so weighting can be tuned for different pet profiles.  
+**Trade-off:** more flexibility, but more parameters to manage.
+
+## Testing Summary
+
+**What worked**
+Scheduler tests validate sorting, filtering, recurrence, and conflict behavior.RAG tests validate wellness scoring, alert generation, recommendation logic, and config updates.
+Confidence tests validate:
+  - high confidence for complete/recent data
+  - low confidence for sparse/old data
+  - confidence factor calculations
+
+**What did not work initially**
+I hit import/organization issues when adding new RAG components.
+Some early config updates did not propagate cleanly across analyzers/evaluators.
+
+**What I learned**
+AI-style features are much easier to maintain when scoring logic is explicit and testable.
+Confidence reporting is important so users know when to trust or question outputs.
+Layering new AI capabilities onto existing code is safer than rewriting core logic.
+
+## Reflection
+This project taught me that practical AI work is not only about models, but also about data quality, explainability, and system design. I learned to break the problem into retrieval, evaluation, and generation stages so each part could be tested independently. It also reinforced that good problem-solving means balancing ambition with reliability: I chose a simpler deterministic approach that I could verify end-to-end and explain clearly to users.

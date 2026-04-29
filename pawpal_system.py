@@ -107,6 +107,32 @@ class Pet:
         pending = [t for t in self.tasks if t.status == TaskStatus.PENDING]
         return sorted(pending, key=lambda t: t.due_at)
 
+    def get_wellness_report(self):
+        """Generate a wellness report using the RAG system.
+        
+        Note: Importing rag_system here to avoid circular imports.
+        Returns PetWellnessReport if rag_system is available, None otherwise.
+        """
+        try:
+            from rag_system import RAGPetWellnessSystem
+            system = RAGPetWellnessSystem()
+            return system.analyze_pet_wellness(self)
+        except ImportError:
+            return None
+
+    def get_routine_metrics(self):
+        """Get detailed routine metrics for this pet using the RAG system.
+        
+        Returns dict of TaskType -> RoutineMetric if rag_system is available, None otherwise.
+        """
+        try:
+            from rag_system import RAGPetWellnessSystem
+            system = RAGPetWellnessSystem()
+            snapshot = system.state_analyzer.retrieve_routine_snapshot(self)
+            return snapshot.get("metrics")
+        except ImportError:
+            return None
+
 
 class Owner:
     """An owner with contact info and a collection of pets."""
@@ -291,3 +317,40 @@ class Scheduler:
                     self._refresh_queue()
                     return
         raise ValueError(f"No task with id {task_id!r} found.")
+
+    def get_all_wellness_reports(self):
+        """Generate wellness reports for all pets using the RAG system.
+        
+        Returns list of PetWellnessReport objects if rag_system is available, empty list otherwise.
+        """
+        try:
+            from rag_system import RAGPetWellnessSystem
+            system = RAGPetWellnessSystem()
+            reports = [system.analyze_pet_wellness(pet) for pet in self.owner.pets]
+            return reports
+        except ImportError:
+            return []
+
+    def get_pet_wellness_report(self, pet_id: str):
+        """Generate wellness report for a specific pet using the RAG system.
+        
+        Returns PetWellnessReport if rag_system is available and pet exists, None otherwise.
+        """
+        pet = self.owner.get_pet_by_id(pet_id)
+        if pet is None:
+            return None
+        return pet.get_wellness_report()
+
+    def get_rag_system(self, config=None):
+        """Get a RAG system instance with optional custom configuration.
+        
+        Args:
+            config: Optional BehaviorConfig for customizing analysis behavior
+            
+        Returns RAGPetWellnessSystem if available, None otherwise.
+        """
+        try:
+            from rag_system import RAGPetWellnessSystem
+            return RAGPetWellnessSystem(config)
+        except ImportError:
+            return None
